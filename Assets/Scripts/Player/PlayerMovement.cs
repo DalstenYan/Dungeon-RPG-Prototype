@@ -44,16 +44,26 @@ public class PlayerMovement : MonoBehaviour
 
     private Coroutine activeDashCoroutine;
 
+    /// <summary>
+    /// Grabs necessary components from GameObjects
+    /// </summary>
     private void Awake() 
     {
         rigidbody = GetComponent<Rigidbody>();
     }
 
+    /// <summary>
+    /// Starts necessary coroutines on this script
+    /// </summary>
     private void Start()
     {
         StartCoroutine(MovePlayer());
     }
 
+    /// <summary>
+    /// Captures and handles dash input
+    /// </summary>
+    /// <param name="context"></param>
     public void DashInput(InputAction.CallbackContext context)
     {
         if (context.started) 
@@ -62,6 +72,10 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Captures move input
+    /// </summary>
+    /// <param name="context"></param>
     public void MoveInput(InputAction.CallbackContext context)
     {
         if (context.started || context.performed) 
@@ -75,7 +89,10 @@ public class PlayerMovement : MonoBehaviour
     }
 
     
-
+    /// <summary>
+    /// Captures sprint input and switches current player speed
+    /// </summary>
+    /// <param name="context"></param>
     public void SprintInput(InputAction.CallbackContext context)
     {
         if (context.started)
@@ -89,7 +106,10 @@ public class PlayerMovement : MonoBehaviour
     }
 
     
-
+    /// <summary>
+    /// Moves the player based on player input and current sprint state
+    /// </summary>
+    /// <returns></returns>
     private IEnumerator MovePlayer() 
     {
         canControlPlayer = true;
@@ -112,6 +132,10 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// Pauses player control to perform a forward dash that gradually slows down
+    /// </summary>
+    /// <returns></returns>
     private IEnumerator DashPlayer() 
     {
         canControlPlayer = false;
@@ -125,7 +149,6 @@ public class PlayerMovement : MonoBehaviour
             yield return new WaitForFixedUpdate();
             currentDashDuration += Time.fixedDeltaTime;
             currentDashForce /= 2;
-            Debug.Log(currentDashForce);
         }
 
         canControlPlayer = true;
