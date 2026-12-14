@@ -17,6 +17,15 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField]
     private float rotationSpeed = 12f;
 
+    [SerializeField]
+    private float dashDistance = 10f;
+
+    [SerializeField]
+    private float dashDuration = 0.75f;
+
+    [SerializeField]
+    private float playerStamina = 100f;
+
     #endregion
 
     #region GetComponent Variables
@@ -26,10 +35,14 @@ public class PlayerMovement : MonoBehaviour
 
     #region Manually Calculated Variables
 
+    private bool canControlPlayer;
+
     private Vector2 movementDirection;
-    private float currentSprintSpeed = 1f;
+    private float currentMoveSpeed = 1f;
 
     #endregion
+
+    private Coroutine activeDashCoroutine;
 
     private void Awake() 
     {
@@ -41,18 +54,55 @@ public class PlayerMovement : MonoBehaviour
         StartCoroutine(MovePlayer());
     }
 
-
-    private void OnMove(InputValue inputVector)
+    public void DashInput(InputAction.CallbackContext context)
     {
-        movementDirection = inputVector.Get<Vector2>();
+        if (context.started) 
+        {
+            activeDashCoroutine ??= StartCoroutine(DashPlayer());
+        }
     }
+
+    public void MoveInput(InputAction.CallbackContext context)
+    {
+        if (context.started || context.performed) 
+        {
+            movementDirection = context.ReadValue<Vector2>();
+        }
+        else if (context.canceled) 
+        {
+            movementDirection = Vector2.zero;
+        }
+    }
+
+    
+
+    public void SprintInput(InputAction.CallbackContext context)
+    {
+        if (context.started)
+        {
+            currentMoveSpeed = sprintSpeed;
+        }
+        else if (context.canceled) 
+        {
+            currentMoveSpeed = moveSpeed;
+        }
+    }
+
+    
 
     private IEnumerator MovePlayer() 
     {
+        canControlPlayer = true;
+        currentMoveSpeed = moveSpeed;
+
         while (true) 
         {
+            if (!canControlPlayer) 
+                yield return new WaitUntil(() => canControlPlayer);
+            
+
             Vector3 moveDirection = new(movementDirection.x, 0, movementDirection.y);
-            rigidbody.linearVelocity = moveDirection * moveSpeed;
+            rigidbody.linearVelocity = moveDirection * currentMoveSpeed;
             if (moveDirection != Vector3.zero) 
             {
                 Quaternion targetRotation = Quaternion.LookRotation(moveDirection);
@@ -60,5 +110,25 @@ public class PlayerMovement : MonoBehaviour
             }
             yield return new WaitForFixedUpdate();
         }
+    }
+
+    private IEnumerator DashPlayer() 
+    {
+        canControlPlayer = false;
+        float currentDashDuration = 0;
+        float currentDashForce = (2 * dashDistance) / (dashDuration * dashDuration);
+
+        while (currentDashDuration < dashDuration) 
+        {
+            rigidbody.AddForce(transform.forward * currentDashForce, ForceMode.VelocityChange);
+
+            yield return new WaitForFixedUpdate();
+            currentDashDuration += Time.fixedDeltaTime;
+            currentDashForce /= 2;
+            Debug.Log(currentDashForce);
+        }
+
+        canControlPlayer = true;
+        activeDashCoroutine = null;
     }
 }
