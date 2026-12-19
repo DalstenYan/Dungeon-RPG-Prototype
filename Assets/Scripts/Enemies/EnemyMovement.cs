@@ -22,7 +22,10 @@ public class EnemyMovement : MonoBehaviour
     private PatrolBehavior patrolType;
 
     [SerializeField]
-    private float patrolDistance = 5f;
+    private float maxPatrolDistance = 5f;
+
+    [SerializeField]
+    private float minPatrolDistance = 1f;
 
     [SerializeField]
     private float patrolCooldown = 1.0f;
@@ -30,17 +33,26 @@ public class EnemyMovement : MonoBehaviour
     [SerializeField]
     private LayerMask invalidTravel;
 
+
+
+    private Vector3[] allPatrolDirections;
+    private float[] maxPatrolDistances;
+    private List<int> validPatrolIndexes;
+    private Coroutine currentPatrol;
+
+
     private NavMeshAgent enemyAgent;
 
     private PlayerEntity activePlayer;
     private Transform playerPosition;
 
-    private Vector3[] allWanderDirections;
-    private List<int> validPatrolIndexes;
+    
 
     private readonly WaitForFixedUpdate smoothPhysicsStep = new();
 
     private WaitForSeconds waitForPatrolCooldown;
+
+    private float verticalThickness;
 
     private void Awake()
     {
@@ -53,16 +65,24 @@ public class EnemyMovement : MonoBehaviour
 
 
         waitForPatrolCooldown = new WaitForSeconds(patrolCooldown);
+        verticalThickness = GetComponent<BoxCollider>().size.z;
     }
 
     private void Start()
     {
-        StartCoroutine(WanderAround());
+        switch (patrolType)
+        {
+            case PatrolBehavior.Cross:
+                currentPatrol = StartCoroutine(WanderAround());
+                break;
+            default:
+                break;
+        }
     }
 
     private IEnumerator WanderAround()
     {
-        DetermineWanderDirections();
+        DeterminePatrolDirections();
 
         bool awayFromOrigin = false;
 
@@ -85,23 +105,31 @@ public class EnemyMovement : MonoBehaviour
         }
     }
 
-    private void DetermineWanderDirections()
+    private void DeterminePatrolDirections()
     {
-        allWanderDirections = new Vector3[] { transform.forward, -transform.forward, -transform.right, transform.right.normalized, transform.position };
+        allPatrolDirections = new Vector3[] { transform.forward, -transform.forward, -transform.right, transform.right.normalized, transform.position };
+        maxPatrolDistances = new float[allPatrolDirections.Length];
         validPatrolIndexes = new();
 
-        for (int i = 0; i < allWanderDirections.Length - 1; i++)
+        for (int i = 0; i < allPatrolDirections.Length - 1; i++)
         {
-            if (!Physics.Raycast(transform.position + Vector3.up, allWanderDirections[i], patrolDistance, invalidTravel))
+            maxPatrolDistances[i] = maxPatrolDistance;
+
+            if (!Physics.Raycast(transform.position + Vector3.up, allPatrolDirections[i], out RaycastHit hit, maxPatrolDistance, invalidTravel))
             {
                 validPatrolIndexes.Add(i);
+            }
+            else if (hit.distance >= minPatrolDistance) 
+            {
+                validPatrolIndexes.Add(i);
+                maxPatrolDistances[i] = hit.distance - verticalThickness;
             }
         }
     }
 
     private Vector3 GetRandomWanderDirection(bool useOriginIndex)
     {
-        int randomDirectionIndex = useOriginIndex ? allWanderDirections.Length - 1 : validPatrolIndexes[Random.Range(0, validPatrolIndexes.Count - 1)];
-        return allWanderDirections[randomDirectionIndex] * patrolDistance;
+        int randomDirectionIndex = useOriginIndex ? allPatrolDirections.Length - 1 : validPatrolIndexes[Random.Range(0, validPatrolIndexes.Count - 1)];
+        return allPatrolDirections[randomDirectionIndex] * maxPatrolDistances[randomDirectionIndex];
     }
 }
